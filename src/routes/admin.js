@@ -184,13 +184,18 @@ router.post('/upload', auth, (req, res) => {
   })
 })
 
-// GET /api/admin/blog — todos (incl. borradores)
+// GET /api/admin/blog — todos (incl. borradores y programados)
 router.get('/blog', auth, async (req, res) => {
   try {
     const [rows] = await pool.execute(
-      'SELECT id, titulo, slug, categoria, autor, publicado, vistas, fecha_publicacion FROM blog_posts ORDER BY fecha_publicacion DESC'
+      `SELECT id, titulo, slug, categoria, autor, publicado, fecha_programada, vistas, fecha_publicacion
+       FROM blog_posts ORDER BY fecha_publicacion DESC`
     )
-    res.json({ ok: true, posts: rows })
+    const posts = rows.map(p => ({
+      ...p,
+      estado: p.publicado ? 'publicado' : (p.fecha_programada ? 'programado' : 'borrador'),
+    }))
+    res.json({ ok: true, posts })
   } catch (err) {
     res.status(500).json({ ok: false, mensaje: 'Error interno' })
   }
@@ -235,9 +240,44 @@ router.post('/blog', auth, async (req, res) => {
 router.patch('/blog/:id/publicado', auth, async (req, res) => {
   const publicado = req.body.publicado ? 1 : 0
   try {
-    await pool.execute('UPDATE blog_posts SET publicado = ? WHERE id = ?', [publicado, req.params.id])
+    // Cambiar el estado manualmente cancela cualquier programación pendiente
+    await pool.execute(
+      'UPDATE blog_posts SET publicado = ?, fecha_programada = NULL WHERE id = ?',
+      [publicado, req.params.id]
+    )
     res.json({ ok: true })
   } catch (err) {
+    res.status(500).json({ ok: false, mensaje: 'Error interno' })
+  }
+})
+
+// PATCH /api/admin/blog/:id/programar — programar publicación futura (o cancelarla)
+router.patch('/blog/:id/programar', auth, async (req, res) => {
+  const { fecha_programada } = req.body
+  try {
+    if (!fecha_programada) {
+      await pool.execute(
+        'UPDATE blog_posts SET fecha_programada = NULL WHERE id = ?',
+        [req.params.id]
+      )
+      return res.json({ ok: true, mensaje: 'Programación cancelada' })
+    }
+
+    const fecha = new Date(fecha_programada)
+    if (isNaN(fecha.getTime())) {
+      return res.status(400).json({ ok: false, mensaje: 'Fecha inválida' })
+    }
+    if (fecha <= new Date()) {
+      return res.status(400).json({ ok: false, mensaje: 'La fecha y hora deben ser futuras' })
+    }
+
+    await pool.execute(
+      'UPDATE blog_posts SET publicado = 0, fecha_programada = ? WHERE id = ?',
+      [fecha, req.params.id]
+    )
+    res.json({ ok: true, mensaje: 'Post programado correctamente', fecha_programada: fecha })
+  } catch (err) {
+    console.error(err)
     res.status(500).json({ ok: false, mensaje: 'Error interno' })
   }
 })

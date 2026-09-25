@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS blog_posts (
   imagen              VARCHAR(500),
   autor               VARCHAR(150)   NOT NULL DEFAULT 'Equipo Asiste ING',
   publicado           TINYINT(1)     NOT NULL DEFAULT 0,
+  fecha_programada    DATETIME       NULL,
   vistas              INT UNSIGNED   NOT NULL DEFAULT 0,
   fecha_publicacion   DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
   fecha_actualizacion DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -74,7 +75,8 @@ CREATE TABLE IF NOT EXISTS blog_posts (
   UNIQUE KEY uk_slug (slug),
   INDEX idx_publicado (publicado),
   INDEX idx_categoria (categoria),
-  INDEX idx_fecha (fecha_publicacion)
+  INDEX idx_fecha (fecha_publicacion),
+  INDEX idx_programada (fecha_programada)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ── Datos de ejemplo: blog_posts ──────────────────────────────

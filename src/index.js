@@ -4,6 +4,7 @@ const cors       = require('cors')
 const path       = require('path')
 const rateLimit  = require('express-rate-limit')
 const { testConnection } = require('./db/connection')
+const { iniciarScheduler } = require('./services/blogScheduler')
 
 const contactoRoutes = require('./routes/contacto')
 const empleoRoutes   = require('./routes/empleo')
@@ -82,6 +83,7 @@ app.use((err, _req, res, _next) => {
 // ── Arranque ──────────────────────────────────────────────────────────────────
 async function iniciar() {
   await testConnection()
+  iniciarScheduler()
   app.listen(PORT, () => {
     console.log(`\n🚀 Asiste ING Backend corriendo en http://localhost:${PORT}`)
     console.log(`🌍 Entorno: ${isProd ? 'PRODUCCIÓN' : 'desarrollo'}`)
