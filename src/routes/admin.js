@@ -5,6 +5,7 @@ const router  = express.Router()
 const { pool } = require('../db/connection')
 const auth    = require('../middleware/auth')
 const upload  = require('../middleware/upload')
+const { bloquesAHtml, ErrorContenido } = require('../services/blogContenido')
 
 const estadoLabel = {
   pendiente:    'Pendiente',
@@ -184,6 +185,11 @@ router.post('/upload', auth, (req, res) => {
   })
 })
 
+// El editor envía `bloques`; se sigue aceptando `contenido` en HTML
+function contenidoDe({ bloques, contenido }) {
+  return bloques === undefined ? contenido : bloquesAHtml(bloques)
+}
+
 // GET /api/admin/blog — todos (incl. borradores y programados)
 router.get('/blog', auth, async (req, res) => {
   try {
@@ -215,7 +221,8 @@ router.get('/blog/:id', auth, async (req, res) => {
 // POST /api/admin/blog — crear post
 router.post('/blog', auth, async (req, res) => {
   try {
-    const { titulo, slug, resumen, contenido, categoria, imagen, autor, publicado } = req.body
+    const { titulo, slug, resumen, categoria, imagen, autor, publicado } = req.body
+    const contenido = contenidoDe(req.body)
     if (!titulo || !contenido) {
       return res.status(400).json({ ok: false, mensaje: 'El título y el contenido son requeridos' })
     }
@@ -231,6 +238,7 @@ router.post('/blog', auth, async (req, res) => {
     )
     res.status(201).json({ ok: true, id: result.insertId, slug: slugFinal })
   } catch (err) {
+    if (err instanceof ErrorContenido) return res.status(400).json({ ok: false, mensaje: err.message })
     if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ ok: false, mensaje: 'Ya existe un post con ese slug' })
     res.status(500).json({ ok: false, mensaje: 'Error interno' })
   }
@@ -285,7 +293,8 @@ router.patch('/blog/:id/programar', auth, async (req, res) => {
 // PUT /api/admin/blog/:id — editar post completo
 router.put('/blog/:id', auth, async (req, res) => {
   try {
-    const { titulo, slug, resumen, contenido, categoria, imagen, autor, publicado } = req.body
+    const { titulo, slug, resumen, categoria, imagen, autor, publicado } = req.body
+    const contenido = contenidoDe(req.body)
     if (!titulo || !contenido) {
       return res.status(400).json({ ok: false, mensaje: 'El título y el contenido son requeridos' })
     }
@@ -297,6 +306,7 @@ router.put('/blog/:id', auth, async (req, res) => {
     )
     res.json({ ok: true })
   } catch (err) {
+    if (err instanceof ErrorContenido) return res.status(400).json({ ok: false, mensaje: err.message })
     if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ ok: false, mensaje: 'Ya existe un post con ese slug' })
     res.status(500).json({ ok: false, mensaje: 'Error interno' })
   }
